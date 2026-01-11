@@ -1,6 +1,8 @@
 config YANDY_ARM
     bool "yandy-arm node for OneFramework"
     depends on ONE_FRAMEWORK
+    select ONE_MOTOR
+    select COMM_BRIDGE
     help
       Enable yandy-arm node.
 
