@@ -1,0 +1,6 @@
+if(CONFIG_YANDY_ARM)
+    zephyr_library()
+    zephyr_library_sources(src/YandyArmNode.cpp)
+    zephyr_include_directories(include)
+    zephyr_library_link_libraries(one_framework)
+endif()

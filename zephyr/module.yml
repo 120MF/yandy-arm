@@ -1,0 +1,4 @@
+name: yandy-arm
+build:
+  cmake: .
+  kconfig: zephyr/Kconfig

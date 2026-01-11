@@ -1,0 +1,13 @@
+config YANDY_ARM
+    bool "yandy-arm node for OneFramework"
+    depends on ONE_FRAMEWORK
+    help
+      Enable yandy-arm node.
+
+if YANDY_ARM
+
+module = YANDY_ARM
+module-str = YANDY_ARM
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # YANDY_ARM
