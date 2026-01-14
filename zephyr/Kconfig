@@ -3,6 +3,8 @@ config YANDY_ARM
     depends on ONE_FRAMEWORK
     select ONE_MOTOR
     select COMM_BRIDGE
+    select CONTROLLER_HUB
+    select NOTIFY_HUB
     help
       Enable yandy-arm node.
 
