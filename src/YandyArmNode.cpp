@@ -57,22 +57,20 @@ static Units::Angle approach(const Units::Angle current, const Units::Angle targ
     return current + clamped_delta;
 }
 
-static constexpr Units::Angle JointZeroPoint[6] = {
-    -1.3 * rad,
-    0 * rad,
+static constexpr Units::Angle JointZeroPoint[5] = {
+    2.0 * rad,
     0 * rad,
     0 * rad,
     0 * rad,
     0 * rad,
 };
 
-static constexpr JointSetpointGenerator::Config g_joint_configs[6] = {
-    {-4.0 * rad, 2.0 * rad, 1.0f * rad / s, 10 * ms, 0.02f,}, // J1 底座:
+static constexpr JointSetpointGenerator::Config g_joint_configs[5] = {
+    {-2.0 * rad, 4.0 * rad, 1.0f * rad / s, 10 * ms, 0.02f,}, // J1 底座:
     {-1.95 * rad, 0 * rad, 0.5f * rad / s, 10 * ms, 0.02f}, // J2 大臂
     {0 * rad, 2.54 * rad, 0.8f * rad / s, 10 * ms, 0.02f}, // J3 肘部
-    {-3.14 * rad, 3.14 * rad, 2.0 * rad / s, 10 * ms, 0.05f}, // J4 腕部旋转
+    {-3.14 / 4 * rad, 3.14 / 2 * rad, 5.0 * rad / s, 10 * ms, 0.05f}, // J4 腕部旋转
     {0 * rad, 2.54 * rad, 1.5 * rad / s, 10 * ms, 0.02f}, // J5 腕部弯曲
-    {-3.14 * rad, 3.14 * rad, 2.0 * rad / s, 10 * ms, 0.05f} // J6 末端
 };
 
 std::array g_joint_solver = {
@@ -81,50 +79,41 @@ std::array g_joint_solver = {
     JointSetpointGenerator::Solver(g_joint_configs[2]),
     JointSetpointGenerator::Solver(g_joint_configs[3]),
     JointSetpointGenerator::Solver(g_joint_configs[4]),
-    JointSetpointGenerator::Solver(g_joint_configs[5]),
 };
 
 using enum ControllerHub::Channel;
-static constexpr PidParams<> g_j6_pos_params{
-    .Kp = 5.0,
-    .Ki = 0.0,
-    .Kd = 0.0,
-    .MaxOutput = 5.0,
-    .Deadband = 50,
-    .IntegralLimit = 0,
-};
 static constexpr PidParams<> g_j6_ang_params{
-    .Kp = 0.6,
-    .Ki = 0.1,
-    .Kd = 0.0, .MaxOutput = 16000,
-    .Deadband = 20,
-    .IntegralLimit = 3000,
+    .Kp = 1.0f,
+    .Ki = 0.05f,
+    .Kd = 0.0f,
+    .MaxOutput = 18000,
+    .Deadband = 0,
+    .IntegralLimit = 2500,
 };
 
 static constexpr PidParams<> g_j4_pos_params{
-    .Kp = 3.0,
-    .Ki = 0.0,
-    .Kd = 0.0,
-    .MaxOutput = 5.0,
+    .Kp = 8.1f,
+    .Ki = 0.0f,
+    .Kd = 1.0f,
+    .MaxOutput = 20000,
     .Deadband = 0,
-    .IntegralLimit = 0,
+    .IntegralLimit = 5000,
 };
 static constexpr PidParams<> g_j4_ang_params{
-    .Kp = 3.0,
-    .Ki = 0.5,
-    .Kd = 0.0,
-    .MaxOutput = 16000,
+    .Kp = 3.0f,
+    .Ki = 0.2f,
+    .Kd = 0.0f,
+    .MaxOutput = 20000,
     .Deadband = 0,
-    .IntegralLimit = 3000,
+    .IntegralLimit = 8000,
 };
 
-static constexpr PidConfig<one::pid::Positional, float, PIDFeatures> g_j6_pid_conf1 = {g_j6_pos_params};
-static constexpr PidConfig<one::pid::Positional, float, PIDFeatures> g_j6_pid_conf2 = {g_j6_ang_params};
+static constexpr PidConfig<one::pid::Positional, float, PIDFeatures> g_j6_pid_conf1 = {g_j6_ang_params};
 
 static constexpr PidConfig<one::pid::Positional, float, PIDFeatures> g_j4_pid_conf1 = {g_j4_pos_params};
 static constexpr PidConfig<one::pid::Positional, float, PIDFeatures> g_j4_pid_conf2 = {g_j4_ang_params};
 
-static PidChain g_j6_chain(g_j6_pid_conf1, g_j6_pid_conf2);
+static PidChain g_j6_chain(g_j6_pid_conf1);
 static PidChain g_j4_chain(g_j4_pid_conf1, g_j4_pid_conf2);
 
 
@@ -149,7 +138,7 @@ public:
         return m_j1->enable()
                     .and_then([&] { return m_j2->enable(); })
                     .and_then([&] { return m_j3->enable(); })
-                    .and_then([&] { return m_j4->enable(); })
+                     // .and_then([&] { return m_j4->enable(); })
                     .and_then([&] { return m_j5->enable(); })
                     .and_then([&] { return m_j6->enable(); });
     }
@@ -197,12 +186,14 @@ public:
         m_j5 = make_unique<J4310_MIT>(*m_driver, 0x05, 0x15);
         m_j6 = make_unique<M3508<7, decltype(g_j6_chain)>>(*m_driver, g_j6_chain);
         LOG_INF("Created motor objects.");
-        (void)m_j1->setPidParams(15, 0, 0.5);
+        (void)m_j1->setPidParams(25, 0, 0.7);
         (void)m_j2->setPidParams(50.0, 0, 1.0);
         (void)m_j3->setPidParams(55.0, 0, 0.7);
         (void)m_j5->setPidParams(16.0, 0, 0.7);
-        (void)m_j4->setAngRef(3 * rad / s);
-        (void)m_j6->setAngRef(3 * rad / s);
+        (void)m_j4->setAngRef(4 * rad / s);
+        (void)m_j6->setAngRef(0 * rad / s);
+        (void)m_j4->setPosRef(JointZeroPoint[3]);
+        (void)m_j4->disable();
         return
             enable_all()
            .map([] { return true; })
@@ -216,7 +207,7 @@ public:
         constexpr led_color c_warning = COLOR_HEX("#e7d7c1");
 
         // m_bridge->start_receive();
-        k_msleep(5000); // wait for dm motor
+        k_msleep(1000);
 
         auto update_poses = [&]()
         {
@@ -230,8 +221,6 @@ public:
             if (res4) m_poses[3] = res4->reduced_angle.in(rad);
             auto res5 = m_j5->getStatus();
             if (res5) m_poses[4] = res5->position;
-            auto res6 = m_j6->getStatus();
-            if (res6) m_poses[5] = res6->reduced_angle.in(rad);
         };
         update_poses();
 
@@ -239,6 +228,7 @@ public:
         {
             g_joint_solver[i].set_current(m_poses[i]);
         }
+        (void)m_j4->enable();
         while (true)
         {
             k_msleep(10);
@@ -272,17 +262,16 @@ public:
             if (value[SW_R] == 1) //右上，归零
             {
                 if (!m_zero_toggled) m_zero_toggled = true;
-                for (int i = 0; i < 6; ++i)
+                for (int i = 0; i < 5; ++i)
                 {
                     auto target = approach(m_poses[i], JointZeroPoint[i], 0.005 * rad);
-                    (void)setMotorPosRef(i, target).or_else([](const auto& e) { LOG_ERR("%s", e.message.c_str()); });
-                    m_poses[i] = target;
+                    (void)setMotorPosRef(i, target).or_else([](const auto& e) { LOG_ERR("%s", e.message); });
                 }
                 continue;
             }
             if (m_zero_toggled)
             {
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     g_joint_solver[i].set_current(m_poses[i]);
                 }
@@ -293,17 +282,17 @@ public:
                 // LOG_INF("j1: %f", m_poses[0].numerical_value_in(rad));
                 (void)m_j1->setPosRef(g_joint_solver[0].step(-lx))
                            .and_then([&] { return m_j2->setPosRef(g_joint_solver[1].step(-ly)); })
-                           .or_else([](const auto& e) { LOG_ERR("%s", e.message.c_str()); });
+                           .or_else([](const auto& e) { LOG_ERR("%s", e.message); });
             }
             else if (value[SW_R] == 2) // 右下，正常控j3、j4、j5、j6
             {
                 auto res = g_joint_solver[2].step(ly);
-                // LOG_INF("j4: total: %f, tar: %f", m_poses[3].numerical_value_in(rad));
+
                 (void)m_j3->setPosRef(res)
                            .and_then([&] { return m_j4->setPosRef(g_joint_solver[3].step(-lx)); })
                            .and_then([&] { return m_j5->setPosRef(g_joint_solver[4].step(ry)); })
-                           .and_then([&] { return m_j6->setPosRef(g_joint_solver[5].step(rx)); })
-                           .or_else([](const auto& e) { LOG_ERR("%s", e.message.c_str()); });
+                           .and_then([&] { return m_j6->setAngRef(rx * 15 * rad / s); })
+                           .or_else([](const auto& e) { LOG_ERR("%s", e.message); });
             }
 
             update_poses();
